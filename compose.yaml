@@ -1,0 +1,66 @@
+version: "3.9"
+
+services:
+
+  app:
+    build: .
+    container_name: admin_app
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin}
+      JWT_SECRET: ${JWT_SECRET:-change-me-super-secret-key-change-me-in-prod-32bytes}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - admin_network
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: admin_postgres
+    environment:
+      POSTGRES_DB: admin_db
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-admin} -d admin_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - admin_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: admin_redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - admin_network
+
+volumes:
+  pgdata:
+
+networks:
+  admin_network:
+    driver: bridge
